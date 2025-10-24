@@ -1,0 +1,41 @@
+6.3 Build Role-Based Access Control with Admin, User, and Moderator Roles (Node.js + Express)
+
+// Continuing from previous setup
+// Add roles to the dummy users
+const usersWithRoles = [
+  { id: 1, username: "admin1", password: "pass1", role: "admin" },
+  { id: 2, username: "mod1", password: "pass2", role: "moderator" },
+  { id: 3, username: "user1", password: "pass3", role: "user" }
+];
+
+// Login route for role-based users
+app.post("/loginRole", (req, res) => {
+  const { username, password } = req.body;
+  const user = usersWithRoles.find(u => u.username === username && u.password === password);
+
+  if (!user) return res.status(401).json({ message: "Invalid credentials" });
+
+  const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, SECRET_KEY, { expiresIn: "1h" });
+  res.json({ token });
+});
+
+// Role-based access middleware
+function authorizeRoles(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) return res.status(403).json({ message: "Access forbidden: insufficient rights" });
+    next();
+  };
+}
+
+// Routes with different role access
+app.get("/adminPage", verifyToken, authorizeRoles("admin"), (req, res) => {
+  res.json({ message: "Welcome Admin!" });
+});
+
+app.get("/moderatorPage", verifyToken, authorizeRoles("admin", "moderator"), (req, res) => {
+  res.json({ message: "Welcome Moderator!" });
+});
+
+app.get("/userPage", verifyToken, authorizeRoles("admin", "moderator", "user"), (req, res) => {
+  res.json({ message: "Welcome User!" });
+});
